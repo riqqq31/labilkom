@@ -49,6 +49,19 @@ function pinjamanDiSlot(data, studioId, slot) {
     p.studioId === studioId && STATUS_MENGUNCI.includes(p.status) && p.id !== slot.id && bertumpuk(p, slot));
 }
 
+// Jumlah slot satu jam yang masih bisa dipinjam pada satu hari, untuk semua studio.
+function slotKosong(data, tanggal, waktu) {
+  let n = 0;
+  data.studio.forEach(s => {
+    for (let jam = JAM_BUKA; jam < JAM_TUTUP; jam++) {
+      const slot = { tanggal, mulai: jam, selesai: jam + 1 };
+      const lewat = tanggal < waktu.tanggal || (tanggal === waktu.tanggal && jam < waktu.jam);
+      if (!lewat && !kelasDiSlot(data, s.id, slot).length && !pinjamanDiSlot(data, s.id, slot).length) n++;
+    }
+  });
+  return n;
+}
+
 // ---------- Stok alat ----------
 // Alat yang terlambat kembali dianggap masih di luar sampai laboran mencatat pengembaliannya.
 function alatSedangKeluar(p, tanggal, jam) {

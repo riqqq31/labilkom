@@ -42,13 +42,35 @@ function fokus(id) {
   if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
 }
 
+// Menggambar ulang mengganti semua elemen, jadi posisi fokus dicatat dulu lalu dikembalikan.
+function penandaFokus() {
+  const el = document.activeElement;
+  if (!el || !wadah.contains(el)) return null;
+  if (el.id) return "#" + CSS.escape(el.id);
+  const data = Object.keys(el.dataset).map(k => "[data-" + k + '="' + CSS.escape(el.dataset[k]) + '"]').join("");
+  return data ? el.tagName + data : el.tagName === "A" ? 'a[href="' + CSS.escape(el.getAttribute("href")) + '"]' : "main h1";
+}
+function fokusKe(penanda) {
+  const el = wadah.querySelector(penanda);
+  if (!el || el.disabled) return false;
+  el.focus({ preventScroll: true });
+  return true;
+}
+function fokusJudul() {
+  const judul = wadah.querySelector("main h1, h1");
+  if (judul) { judul.tabIndex = -1; judul.focus({ preventScroll: true }); }
+}
+
 // ---------- Menggambar halaman ----------
 function gambar() {
   const alamat = rute();
   const pengguna = penggunaAktif();
   const waktu = waktuSekarang();
-  if (!draf) mulaiUlangIsian();
+  if (!draf) { mulaiUlangIsian(); pulihkanDraf(pengguna); }
+  if (alamat === "/jadwal" && !draf.tanggal) draf.tanggal = drafBaru().tanggal;
+  const pertama = ruteTerakhir === null;
   const pindah = alamat !== ruteTerakhir;
+  const penanda = pindah ? null : penandaFokus();
   if (pindah) ui = {};
   ruteTerakhir = alamat;
 
@@ -64,8 +86,26 @@ function gambar() {
     if (alamat === "/pinjaman" && data.pesan.some(m => m.userId === pengguna.id && !m.dibaca)) tandaiPesanDibaca(pengguna.id);
   }
   const judul = wadah.querySelector("main h1, .demo h1, h1");
+  if (document.getElementById("form-ajukan")) aturTombolLangkah(muatData());
   document.title = (judul ? judul.textContent + " | " : "") + "Peminjaman Lab Ilkom";
-  if (pindah) window.scrollTo(0, 0);
+  if (pengguna && pengguna.peran === "mahasiswa") simpanDraf(pengguna.id, draf);
+  if (pindah) {
+    window.scrollTo(0, 0);
+    putarGambar();
+    if (!pertama) fokusJudul();
+  } else if (penanda && !fokusKe(penanda)) fokusJudul();
+}
+function pulihkanDraf(pengguna) {
+  const simpanan = pengguna && muatDraf(pengguna.id);
+  if (!simpanan) return;
+  if (simpanan.tanggal && simpanan.tanggal < waktuSekarang().tanggal) simpanan.tanggal = draf.tanggal;
+  draf = simpanan;
+}
+// Ilustrasi alat bergerak sekali saat halaman dibuka, lalu diam.
+function putarGambar() {
+  wadah.classList.add("putar");
+  clearTimeout(putarGambar.timer);
+  putarGambar.timer = setTimeout(() => wadah.classList.remove("putar"), 2500);
 }
 function isiHalaman(alamat, data, waktu, pengguna) {
   if (alamat === "/jadwal") return halamanJadwal(data, waktu, draf, pengguna);
@@ -75,7 +115,7 @@ function isiHalaman(alamat, data, waktu, pengguna) {
   if (alamat.startsWith("/pinjaman/")) return halamanDetail(data, pengguna, alamat.slice(10), waktu, ui.konfirmasi, ui.salah);
   if (alamat === "/lab/pengajuan") return halamanPengajuan(data, ui);
   if (alamat === "/lab/serah-terima") return halamanSerahTerima(data, waktu, ui);
-  if (alamat === "/lab/kelas") return halamanKelas(data, waktu, tanggalLab, formKelas, ui.hasil);
+  if (alamat === "/lab/kelas") return halamanKelas(data, waktu, tanggalLab, formKelas, ui);
   if (alamat === "/lab/alat") return halamanAlatLab(data, waktu, ui);
   return halamanTidakAda();
 }
@@ -88,6 +128,7 @@ function selesaiAksi(salah, id, mode, teks) {
   } else {
     ui = {};
     gambar();
+    fokusKe('[data-aksi="buka"][data-id="' + id + '"]');
     beriTahu(teks);
   }
 }
@@ -103,15 +144,20 @@ const AKSI = {
   },
   "ke-bidang": el => fokus("f-" + el.dataset.bidang),
   "geser-tanggal": el => {
-    const n = Number(el.dataset.n);
-    let t = kalenderAktif();
-    do { t = tambahHari(t, n); } while (!hariKerja(t));
-    if (t < waktuSekarang().tanggal) t = waktuSekarang().tanggal;
+    let t = tambahHari(hariKerjaKe(kalenderAktif(), 0), Number(el.dataset.n));
+    if (t < waktuSekarang().tanggal) t = hariKerjaKe(waktuSekarang().tanggal, 0);
     aturKalender(t);
     gambar();
-    const tombol = document.querySelector('[data-aksi="geser-tanggal"][data-n="' + n + '"]');
-    if (tombol && !tombol.disabled) tombol.focus();
   },
+  "pilih-tanggal": el => { aturKalender(el.dataset.tanggal); gambar(); },
+  "lihat-blok": el => {
+    bacaFormKelas();
+    const id = el.dataset.id;
+    ui = ui.blok === id ? {} : { blok: id };
+    gambar();
+    if (ui.blok) fokus("rincian-blok");
+  },
+  "tutup-blok": el => { bacaFormKelas(); ui = {}; gambar(); fokusKe('[data-aksi="lihat-blok"][data-id="' + el.dataset.id + '"]'); },
   "pilih-slot": el => {
     const jam = Number(el.dataset.jam);
     if (rute() === "/lab/kelas") {
@@ -125,17 +171,22 @@ const AKSI = {
       pergi("#/ajukan");
     }
   },
-  "saring": el => { kategori = el.dataset.kategori; gambar(); document.querySelector('.saring [aria-pressed="true"]').focus(); },
+  "saring": el => { kategori = el.dataset.kategori; gambar(); },
   "ubah-jumlah": el => {
     aturJumlah(el.dataset.alat, jumlahDraf(el.dataset.alat) + Number(el.dataset.n));
     const pilih = '[data-aksi="ubah-jumlah"][data-alat="' + el.dataset.alat + '"]';
     const n = el.dataset.n;
     gambar();
     const tombol = document.querySelector(pilih + '[data-n="' + n + '"]:not(:disabled)') || document.querySelector(pilih + ":not(:disabled)");
-    if (tombol) tombol.focus();
+    if (tombol) { tombol.focus(); tombol.closest("li").classList.add("putar"); }
   },
-  "tanya-batal": () => { ui = { konfirmasi: true }; gambar(); },
-  "tutup-konfirmasi": () => { ui = {}; gambar(); },
+  "langkah": el => {
+    const isian = document.getElementById("f-alat-" + el.dataset.alat);
+    isian.value = Math.max(0, (Number(isian.value) || 0) + Number(el.dataset.n));
+    isian.dispatchEvent(new Event("input", { bubbles: true }));
+  },
+  "tanya-batal": () => { ui = { konfirmasi: true }; gambar(); fokusKe('[data-aksi="tutup-konfirmasi"]'); },
+  "tutup-konfirmasi": () => { ui = {}; gambar(); fokusKe('[data-aksi="tanya-batal"]'); },
   "batalkan": el => {
     const salah = batalkanPinjaman(el.dataset.id, penggunaAktif().id);
     ui = { salah: teksKeSalah(salah) };
@@ -149,17 +200,24 @@ const AKSI = {
     const isian = document.querySelector(".kerja-form input:not([type=hidden]), .kerja-form select");
     if (isian) isian.focus();
   },
-  "tutup": () => { ui = {}; gambar(); },
+  "tutup": () => {
+    const pembuka = '[data-aksi="buka"][data-id="' + ui.id + '"][data-mode="' + ui.mode + '"]';
+    ui = {};
+    gambar();
+    fokusKe(pembuka);
+  },
   "setujui": el => selesaiAksi(teksKeSalah(setujuiPinjaman(el.dataset.id)), el.dataset.id, "", el.dataset.id + " disetujui"),
   "hangus": el => selesaiAksi(teksKeSalah(hanguskanPinjaman(el.dataset.id)), el.dataset.id, "", el.dataset.id + " ditandai hangus"),
   "terlambat": el => selesaiAksi(teksKeSalah(tandaiTerlambat(el.dataset.id)), el.dataset.id, "", el.dataset.id + " ditandai terlambat"),
   "titip": el => selesaiAksi(teksKeSalah(titipKeSecurity(el.dataset.id)), el.dataset.id, "", "Titipan ke security dicatat"),
   "geser-kelas": () => simpanFormKelas(true),
   "batal-geser": () => { ui = {}; gambar(); fokus("f-tanggal"); },
-  "hapus-kelas": el => { bacaFormKelas(); hapusKelas(el.dataset.id); gambar(); beriTahu("Jadwal kelas dihapus"); },
+  "tanya-hapus": el => { bacaFormKelas(); ui = { hapus: el.dataset.id }; gambar(); fokus("konfirmasi-hapus"); },
+  "batal-hapus": el => { bacaFormKelas(); ui = {}; gambar(); fokusKe('[data-aksi="tanya-hapus"][data-id="' + el.dataset.id + '"]'); },
+  "hapus-kelas": el => { bacaFormKelas(); hapusKelas(el.dataset.id); ui = {}; gambar(); beriTahu("Jadwal kelas dihapus"); },
   "waktu-asli": () => { aturSimulasi(null); mulaiUlangIsian(); gambar(); beriTahu("Kembali ke waktu asli"); },
-  "tanya-isi-ulang": () => { ui = { isiUlang: true }; gambar(); },
-  "batal-isi-ulang": () => { ui = {}; gambar(); },
+  "tanya-isi-ulang": () => { ui = { isiUlang: true }; gambar(); fokusKe('[data-aksi="batal-isi-ulang"]'); },
+  "batal-isi-ulang": () => { ui = {}; gambar(); fokusKe('[data-aksi="tanya-isi-ulang"]'); },
   "isi-ulang": () => { isiUlangDataDemo(); mulaiUlangIsian(); gambar(); beriTahu("Data demo sudah diisi ulang"); }
 };
 function teksKeSalah(daftar) {
@@ -208,8 +266,19 @@ function segarkanKetersediaan() {
   document.getElementById("pilihan-studio").innerHTML = pilihanStudio(data, draf);
   if (nilaiFokus !== null) document.querySelector('input[name="studio"][value="' + nilaiFokus + '"]').focus();
   data.alat.forEach(a => { document.getElementById("stok-" + a.id).innerHTML = teksStok(a, stokPadaRentang(data, a.id, draf)); });
+  aturTombolLangkah(data);
+  document.getElementById("ringkasan-draf").innerHTML = ringkasanDraf(data, draf);
   document.getElementById("info-mendadak").innerHTML = infoMendadak(draf, waktuSekarang());
   document.getElementById("bidang-lokasi").hidden = !draf.alat.length;
+}
+function aturTombolLangkah(data) {
+  data.alat.forEach(a => {
+    const n = jumlahDraf(a.id);
+    const [kurang, tambah] = document.querySelectorAll('[data-aksi="langkah"][data-alat="' + a.id + '"]');
+    // Tombol yang sedang difokus tidak dimatikan, supaya posisi keyboard tidak hilang.
+    kurang.disabled = n < 1 && kurang !== document.activeElement;
+    tambah.disabled = n >= stokPadaRentang(data, a.id, draf).sisa && tambah !== document.activeElement;
+  });
 }
 function bacaFormKelas() {
   const form = document.getElementById("form-kelas");
@@ -282,10 +351,10 @@ document.addEventListener("change", e => {
     const rusak = el.closest(".cek-barang").querySelector(".unit-rusak");
     if (rusak) rusak.hidden = el.value !== "Rusak";
   }
-  if (el.form && el.form.id === "form-slot") { const id = el.id; bacaFormAjukan(el.form); gambar(); document.getElementById(id).focus(); }
+  if (el.form && el.form.id === "form-slot") { bacaFormAjukan(el.form); gambar(); }
 });
 document.addEventListener("input", e => {
-  if (e.target.form && e.target.form.id === "form-ajukan") { bacaFormAjukan(e.target.form); segarkanKetersediaan(); }
+  if (e.target.form && e.target.form.id === "form-ajukan") { bacaFormAjukan(e.target.form); segarkanKetersediaan(); simpanDraf(penggunaAktif().id, draf); }
 });
 
 // Tab lain mengubah data: gambar ulang, kecuali ada formulir yang sedang diisi.

@@ -2,7 +2,7 @@
 
 function halamanJadwal(data, waktu, draf, pengguna) {
   return '<div class="judul"><h1>Jadwal studio</h1><p>Ketuk jam hijau untuk mulai meminjam.</p></div>' +
-    pemilihTanggal(draf.tanggal, waktu) + kalenderStudio(data, draf.tanggal, waktu, "mahasiswa", pengguna.id);
+    pemilihTanggal(data, draf.tanggal, waktu) + kalenderStudio(data, draf.tanggal, waktu, "mahasiswa", pengguna.id);
 }
 
 function halamanKatalog(data, waktu, draf, kategori) {
@@ -17,7 +17,7 @@ function halamanKatalog(data, waktu, draf, kategori) {
     '<ul class="daftar-alat">' + data.alat.filter(a => kategori === "Semua" || a.kategori === kategori).map(a => {
       const stok = stokPadaRentang(data, a.id, draf);
       const pilih = (draf.alat.find(x => x.alatId === a.id) || { jumlah: 0 }).jumlah;
-      return '<li><div class="alat-info"><h2>' + esc(a.nama) + "</h2><p>" + esc(a.kelengkapan) + '</p></div><div class="alat-stok">' + unitAlat(a, stok) + "<p>" + teksStok(a, stok) + "</p></div>" +
+      return '<li data-alat="' + a.id + '">' + gambarAlat(a.id) + '<div class="alat-info"><h2>' + esc(a.nama) + "</h2><p>" + esc(a.kelengkapan) + '</p></div><div class="alat-stok">' + unitAlat(a, stok) + "<p>" + teksStok(a, stok) + "</p></div>" +
         '<div class="jumlah-pilih"><button type="button" class="tombol-ikon" data-aksi="ubah-jumlah" data-alat="' + a.id + '" data-n="-1" aria-label="Kurangi ' + esc(a.nama) + '"' + (pilih < 1 ? " disabled" : "") + ">" + ikon("kurang") + '</button><output aria-label="Jumlah ' + esc(a.nama) + '">' + pilih + "</output>" +
         '<button type="button" class="tombol-ikon" data-aksi="ubah-jumlah" data-alat="' + a.id + '" data-n="1" aria-label="Tambah ' + esc(a.nama) + '"' + (!slotSah || pilih >= stok.sisa ? " disabled" : "") + ">" + ikon("tambah") + "</button></div></li>";
     }).join("") + "</ul>" +
@@ -32,10 +32,17 @@ function halamanAjukan(data, waktu, draf, salah) {
     pilihanJam("mulai", draf.mulai, "Mulai", salah) + pilihanJam("selesai", draf.selesai, "Selesai", salah) + '</div><p class="bantuan">Senin sampai Jumat, 09.00 sampai 16.00.</p><div id="info-mendadak">' + infoMendadak(draf, waktu) + "</div></fieldset>" +
     '<fieldset id="f-studio" tabindex="-1"><legend>Studio</legend><div class="pilih-studio" id="pilihan-studio">' + pilihanStudio(data, draf) + "</div>" + pesanBidang("studio", salah) + "</fieldset>" +
     "<fieldset><legend>Alat</legend><ul class=\"alat-formulir\">" + data.alat.map(a =>
-      '<li><label for="f-alat-' + a.id + '">' + esc(a.nama) + '<span id="stok-' + a.id + '">' + teksStok(a, stokPadaRentang(data, a.id, draf)) + '</span></label><input type="number" inputmode="numeric" min="0" step="1" id="f-alat-' + a.id + '" name="alat-' + a.id + '" value="' + jumlah(a.id) + '"' + atributSalah("alat-" + a.id, salah) + ">" + pesanBidang("alat-" + a.id, salah) + "</li>").join("") + "</ul>" +
+      '<li><label for="f-alat-' + a.id + '">' + esc(a.nama) + '<span id="stok-' + a.id + '">' + teksStok(a, stokPadaRentang(data, a.id, draf)) + '</span></label><div class="langkah"><button type="button" class="tombol-ikon" data-aksi="langkah" data-alat="' + a.id + '" data-n="-1" aria-label="Kurangi ' + esc(a.nama) + '">' + ikon("kurang") + '</button><input type="number" inputmode="numeric" min="0" step="1" id="f-alat-' + a.id + '" name="alat-' + a.id + '" value="' + jumlah(a.id) + '"' + atributSalah("alat-" + a.id, salah) + '><button type="button" class="tombol-ikon" data-aksi="langkah" data-alat="' + a.id + '" data-n="1" aria-label="Tambah ' + esc(a.nama) + '">' + ikon("tambah") + "</button></div>" + pesanBidang("alat-" + a.id, salah) + "</li>").join("") + "</ul>" +
     '<div class="bidang" id="bidang-lokasi"' + (draf.alat.length ? "" : " hidden") + '><label for="f-lokasi">Alat dipakai di mana?</label><select id="f-lokasi" name="lokasi">' + ["Di dalam lab", "Sekitar kampus"].map(l => "<option" + (l === draf.lokasi ? " selected" : "") + ">" + l + "</option>").join("") + '</select><p class="bantuan">Alat hanya boleh dipakai di sekitar kampus dan kembali di hari yang sama.</p></div></fieldset>' +
     "<fieldset><legend>Keperluan</legend>" + bidang("keperluan", "Dipakai untuk apa?", '<textarea id="f-keperluan" name="keperluan" rows="3" maxlength="200"' + atributSalah("keperluan", salah) + ">" + esc(draf.keperluan) + "</textarea>", salah) + "</fieldset>" +
-    '<div class="baris-tombol akhir"><button class="tombol utama">Kirim pengajuan</button><a class="tombol" href="#/jadwal">Kembali ke jadwal</a></div></form>';
+    '<div class="panel ringkasan"><h2>Yang akan diajukan</h2><dl class="rincian" id="ringkasan-draf">' + ringkasanDraf(data, draf) + "</dl>" +
+    '<div class="baris-tombol"><button class="tombol utama">Kirim pengajuan</button><a class="tombol" href="#/jadwal">Kembali ke jadwal</a></div><p class="bantuan">Isian tersimpan otomatis selama tab ini terbuka.</p></div></form>';
+}
+function ringkasanDraf(data, draf) {
+  const alat = draf.alat.filter(x => x.jumlah > 0).map(x => esc(data.alat.find(a => a.id === x.alatId).nama) + " ×" + x.jumlah);
+  const baris = (dt, dd) => "<div><dt>" + dt + "</dt><dd>" + dd + "</dd></div>";
+  return baris("Waktu", (draf.tanggal ? formatTanggal(draf.tanggal) : "Tanggal belum dipilih") + ", " + formatJam(draf)) +
+    baris("Studio", draf.studioId ? esc(namaStudio(data, draf.studioId)) : "Tanpa studio") + baris("Alat", alat.join(", ") || "Belum ada");
 }
 function infoMendadak(draf, waktu) {
   if (!draf.tanggal || draf.tanggal < waktu.tanggal || !apakahMendadak(draf.tanggal, waktu)) return "";

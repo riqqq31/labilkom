@@ -4,6 +4,7 @@
 const KUNCI_DATA = "peminjaman-lab-ilkom";
 const KUNCI_SIMULASI = "peminjaman-lab-ilkom-simulasi";
 const KUNCI_SESI = "peminjaman-lab-ilkom-sesi";
+const KUNCI_DRAF = "peminjaman-lab-ilkom-draf";
 
 // Cadangan di memori kalau browser memblokir penyimpanan.
 let penyimpananTetap = true;
@@ -66,9 +67,22 @@ function masuk(username, password) {
 }
 function keluar() {
   kotakSesi.removeItem(KUNCI_SESI);
+  kotakSesi.removeItem(KUNCI_DRAF);
 }
 function penggunaAktif() {
   return DAFTAR_PENGGUNA.find(u => u.id === kotakSesi.getItem(KUNCI_SESI)) || null;
+}
+
+// ---------- Draf pengajuan ----------
+// Isian yang belum dikirim tetap ada kalau halaman dimuat ulang. Hilang saat logout atau tab ditutup.
+function simpanDraf(userId, draf) {
+  kotakSesi.setItem(KUNCI_DRAF, JSON.stringify({ userId, draf }));
+}
+function muatDraf(userId) {
+  try {
+    const x = JSON.parse(kotakSesi.getItem(KUNCI_DRAF));
+    return x && x.userId === userId ? x.draf : null;
+  } catch (e) { return null; }
 }
 
 // ---------- Perubahan data ----------

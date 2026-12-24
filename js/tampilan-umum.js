@@ -69,17 +69,31 @@ function ringkasanSalah(salah, judul) {
 }
 
 // ---------- Pemilih tanggal ----------
-function pemilihTanggal(tanggal, waktu) {
-  const kemarin = tambahHari(tanggal, -1);
+// Panah berpindah satu minggu, deretan di bawahnya memilih hari dan memperlihatkan sisa slotnya.
+function seninDari(tanggal) {
+  const kerja = hariKerjaKe(tanggal, 0);
+  return tambahHari(kerja, 1 - keDate(kerja).getDay());
+}
+function pemilihTanggal(data, tanggal, waktu) {
+  const senin = seninDari(tanggal);
+  const total = data.studio.length * (JAM_TUTUP - JAM_BUKA);
+  const hari = [0, 1, 2, 3, 4].map(n => {
+    const t = tambahHari(senin, n);
+    const lewat = t < waktu.tanggal;
+    const kosong = slotKosong(data, t, waktu);
+    return '<button type="button" data-aksi="pilih-tanggal" data-tanggal="' + t + '" aria-pressed="' + (t === tanggal) + '" aria-label="' + formatTanggal(t) + ", " + (lewat ? "sudah lewat" : kosong + " slot kosong") + '"' + (lewat ? " disabled" : "") + ">" +
+      "<span>" + NAMA_HARI[n + 1].slice(0, 3) + "</span><b>" + keDate(t).getDate() + '</b><i class="sisa-hari"><i style="width:' + Math.round(kosong / total * 100) + '%"></i></i><small>' + (lewat ? "Lewat" : kosong + " kosong") + "</small></button>";
+  }).join("");
   return '<div class="pilih-tanggal">' +
-    '<button type="button" class="tombol-ikon" data-aksi="geser-tanggal" data-n="-1" aria-label="Hari kerja sebelumnya"' + (kemarin < waktu.tanggal ? " disabled" : "") + ">" + ikon("kiri") + "</button>" +
+    '<button type="button" class="tombol-ikon" data-aksi="geser-tanggal" data-n="-7" aria-label="Minggu sebelumnya"' + (senin <= waktu.tanggal ? " disabled" : "") + ">" + ikon("kiri") + "</button>" +
     '<div class="tanggal-tengah"><label for="tanggal-kalender">' + formatTanggal(tanggal) + '</label><input type="date" id="tanggal-kalender" value="' + tanggal + '" aria-label="Pilih tanggal"></div>' +
-    '<button type="button" class="tombol-ikon" data-aksi="geser-tanggal" data-n="1" aria-label="Hari kerja berikutnya">' + ikon("kanan") + "</button></div>";
+    '<button type="button" class="tombol-ikon" data-aksi="geser-tanggal" data-n="7" aria-label="Minggu berikutnya">' + ikon("kanan") + "</button></div>" +
+    '<div class="deret-hari" role="group" aria-label="Pilih hari">' + hari + "</div>";
 }
 
 // ---------- Kalender satu hari ----------
 // Kolom = studio, baris = jam. Hijau berarti kosong, seperti layar hijau yang siap dipakai.
-function kalenderStudio(data, tanggal, waktu, mode, userId) {
+function kalenderStudio(data, tanggal, waktu, mode, userId, terpilih) {
   if (!hariKerja(tanggal)) return '<div class="kosong"><h2>Lab tutup di akhir pekan</h2><p>Pilih hari Senin sampai Jumat.</p></div>';
   const baris = jam => jam - JAM_BUKA + 2;
   let isi = '<div class="kal-pojok" style="grid-area:1/1"></div>';
@@ -94,7 +108,10 @@ function kalenderStudio(data, tanggal, waktu, mode, userId) {
         rinci: mode === "laboran" ? p.id : p.userId === userId ? "Punyamu" : "", nama: mode === "laboran" ? namaPengguna(p.userId) : ""
       })));
     blok.forEach(b => {
-      isi += '<div class="kal-blok kal-' + b.jenis + '" style="grid-area:' + baris(b.slot.mulai) + "/" + (i + 2) + "/" + baris(b.slot.selesai) + '"><strong>' + b.label + "</strong>" + (b.rinci ? "<span>" + esc(b.rinci) + "</span>" : "") + (b.nama ? '<span class="kal-nama">' + esc(b.nama) + "</span>" : "") + '<span class="hanya-pembaca">' + esc(s.nama) + ", " + formatJam(b.slot) + "</span></div>";
+      // Laboran mengetuk blok untuk melihat rinciannya. Mahasiswa hanya bisa membuka peminjamannya sendiri.
+      const [buka, tutup] = mode === "laboran" ? ['button type="button" data-aksi="lihat-blok" data-id="' + b.slot.id + '" aria-expanded="' + (b.slot.id === terpilih) + '"', "button"]
+        : b.rinci === "Punyamu" ? ['a href="#/pinjaman/' + b.slot.id + '"', "a"] : ["div", "div"];
+      isi += "<" + buka + ' class="kal-blok kal-' + b.jenis + '" style="grid-area:' + baris(b.slot.mulai) + "/" + (i + 2) + "/" + baris(b.slot.selesai) + '"><strong>' + b.label + "</strong>" + (b.rinci ? "<span>" + esc(b.rinci) + "</span>" : "") + (b.nama && b.slot.selesai - b.slot.mulai > 1 ? '<span class="kal-nama">' + esc(b.nama) + "</span>" : "") + '<span class="hanya-pembaca">' + esc(s.nama) + ", " + formatJam(b.slot) + "</span></" + tutup + ">";
     });
     for (let jam = JAM_BUKA; jam < JAM_TUTUP; jam++) {
       if (blok.some(b => jam >= b.slot.mulai && jam < b.slot.selesai)) continue;
@@ -152,10 +169,10 @@ function kerangka(pengguna, data, rute, isi) {
 
 // ---------- Login ----------
 function halamanLogin(salah, username) {
-  return '<div class="login"><section class="login-merek"><h1>Pinjam studio dan alat Lab Ilkom</h1><p>Lihat yang kosong, ajukan, lalu pantau statusnya di satu tempat.</p>' +
-    '<div class="login-gambar" aria-hidden="true">' + "kkmkttkkkkakkmkkttkakkkkkmka".split("").map(x => '<i class="k-' + { k: "kosong", m: "menunggu", t: "terisi", a: "kelas" }[x] + '"></i>').join("") + "</div></section>" +
+  return '<div class="login"><header class="login-merek"><h1>Pinjam studio dan alat Lab Ilkom</h1><p>Lihat yang kosong, ajukan, lalu pantau statusnya di satu tempat.</p>' +
+    '<div class="login-gambar" aria-hidden="true">' + "kkmkttkkkkakkmkkttkakkkkkmka".split("").map(x => '<i class="k-' + { k: "kosong", m: "menunggu", t: "terisi", a: "kelas" }[x] + '"></i>').join("") + "</div></header>" +
     '<main class="login-isi" id="isi"><form id="form-login" novalidate><h2>Masuk</h2>' + (salah ? '<div class="kotak-salah" role="alert"><p>' + esc(salah) + "</p></div>" : "") +
-    bidang("username", "Username", '<input id="f-username" name="username" autocomplete="username" autocapitalize="none" value="' + esc(username || "") + '">') +
+    bidang("username", "Username", '<input id="f-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="' + esc(username || "") + '">') +
     bidang("password", "Password", '<input id="f-password" name="password" type="password" autocomplete="current-password">') +
     '<button class="tombol utama lebar">Masuk</button></form>' +
     '<div class="akun-demo"><h2>Akun demo</h2><p>Password semuanya <b>demo123</b>. Pilih akun untuk mengisi formulir.</p><div class="baris-tombol">' +
@@ -174,7 +191,7 @@ function halamanTidakAda() {
 function halamanDemo(konfirmasi) {
   const w = waktuSekarang();
   const nilai = w.tanggal + "T" + w.teks.replace(".", ":");
-  return '<div class="demo"><h1>Alat bantu uji</h1><p>Halaman ini untuk pengujian prototype, bukan bagian dari alur peminjaman.</p>' +
+  return '<main class="demo"><h1>Alat bantu uji</h1><p>Halaman ini untuk pengujian prototype, bukan bagian dari alur peminjaman.</p>' +
     '<section><h2>Waktu simulasi</h2><p>Waktu berhenti di nilai yang dipilih, supaya aturan H-2, hangus, dan terlambat bisa diuji kapan saja.</p>' +
     '<p>Sekarang: <b>' + formatTanggal(w.tanggal) + ", " + w.teks + "</b> (" + (ambilSimulasi() ? "simulasi" : "waktu asli") + ")</p>" +
     '<form id="form-simulasi"><div class="bidang"><label for="f-simulasi">Tanggal dan jam</label><input type="datetime-local" id="f-simulasi" name="simulasi" value="' + nilai + '" required></div>' +
@@ -183,5 +200,5 @@ function halamanDemo(konfirmasi) {
     (konfirmasi ? '<div class="baris-tombol"><button type="button" class="tombol bahaya" data-aksi="isi-ulang">Hapus dan isi ulang</button><button type="button" class="tombol" data-aksi="batal-isi-ulang">Batal</button></div>'
       : '<button type="button" class="tombol" data-aksi="tanya-isi-ulang">Isi ulang data demo</button>') + "</section>" +
     (penyimpananTetap ? "" : '<div class="kotak-salah"><p>Browser ini memblokir penyimpanan, jadi data hilang saat halaman dimuat ulang. Buka lewat Chrome atau Edge tanpa mode privat.</p></div>') +
-    '<a class="tombol" href="#/">Kembali</a></div>';
+    '<a class="tombol" href="#/">Kembali</a></main>';
 }

@@ -51,9 +51,10 @@ Petunjuk untuk skenario yang butuh persiapan:
 | `js/penyimpanan.js` | Login, penyimpanan di browser, dan perubahan status |
 | `js/tampilan-*.js` | Halaman bersama, mahasiswa, dan laboran |
 | `js/aplikasi.js` | Perpindahan halaman, tombol, dan formulir |
+| `js/gambar-alat.js` | Ilustrasi alat yang bergerak |
 | `css/gaya.css` | Tampilan |
 
-Untuk mengganti daftar alat, ubah `DAFTAR_ALAT` di `js/data.js`, lalu klik **Isi ulang data demo**.
+Untuk mengganti daftar alat, ubah `DAFTAR_ALAT` di `js/data.js`, lalu klik **Isi ulang data demo**. Alat baru memakai gambar kotak sampai ilustrasinya ditambahkan di `js/gambar-alat.js` dengan `id` yang sama.
 
 ## Batasan
 
