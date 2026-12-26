@@ -38,7 +38,7 @@ Petunjuk untuk skenario yang butuh persiapan:
 - **TC-07:** ajukan 2 kamera pada Rabu 13.00-14.00 lewat formulir pengajuan.
 - **TC-09:** ajukan slot kosong untuk hari Selasa.
 - **TC-13:** sebagai laboran, tambah kelas di studio radio pada Rabu 10.00-12.00.
-- **TC-14:** atur waktu simulasi ke Senin 14.05, lalu catat pengambilan P-001 sebagai laboran.
+- **TC-14:** atur waktu simulasi ke Senin 14.05, lalu catat pengambilan P-001 sebagai laboran. Sebelum pukul 14.00 tombolnya belum aktif. Setelah dikembalikan, catatannya ada di halaman Alat, tombol **Riwayat** pada Kabel HDMI dan Ruang meeting.
 - **TC-17:** di Chrome tekan F12, pilih tampilan perangkat, lalu isi lebar 360.
 - **TC-18:** login sebagai mhs1, lalu ganti akhir alamat menjadi `#/lab/pengajuan`.
 

@@ -54,7 +54,8 @@ function halamanSerahTerima(data, waktu, ui) {
       tombol(p, "buka", "Catat pengembalian", true, false, "kembali") + (p.titipSecurity ? '<p class="bantuan">Dititipkan ke security ' + esc(p.titipSecurity.slice(11)) + ". Kondisi belum dicek.</p>" : tombol(p, "titip", "Dititipkan ke security"))) +
     kelompok("Tidak diambil sampai harinya lewat", lewat, p => tombol(p, "hangus", "Tandai hangus", true)) +
     kelompok("Akan diambil hari ini", hariIni, p =>
-      tombol(p, "buka", "Catat pengambilan", true, false, "ambil") + tombol(p, "hangus", "Tandai hangus", false, !sudahMulai(p, waktu))) +
+      tombol(p, "buka", "Catat pengambilan", true, !sudahMulai(p, waktu), "ambil") + tombol(p, "hangus", "Tandai hangus", false, !sudahMulai(p, waktu)) +
+      (sudahMulai(p, waktu) ? "" : '<p class="bantuan">Bisa dicatat mulai ' + jamTeks(p.mulai) + ".</p>")) +
     kelompok("Sedang dipakai", dipakai, p =>
       tombol(p, "buka", "Catat pengembalian", true, false, "kembali") + tombol(p, "terlambat", "Tandai terlambat", false, !sudahSelesai(p, waktu))) +
     (perlu ? "" : '<div class="kosong"><h2>Tidak ada yang perlu diurus hari ini</h2><p>Peminjaman yang sudah disetujui muncul di sini pada harinya.</p></div>') +
@@ -96,16 +97,32 @@ function halamanKelas(data, waktu, tanggal, form, ui) {
 }
 
 const NAMA_CEK = { rutin: "Cek rutin", ambil: "Saat diambil", kembali: "Saat kembali" };
+function tabelRiwayat(data, nama, riwayat) {
+  return '<div class="gulir" tabindex="0" role="region" aria-label="Riwayat cek ' + esc(nama) + '"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Kondisi</th><th>Catatan</th></tr></thead><tbody>' + riwayat.map(c => {
+    const p = data.pinjaman.find(x => x.id === c.pinjamanId);
+    return "<tr><td>" + formatTanggal(c.pada.slice(0, 10)) + ", " + esc(c.pada.slice(11)) + "</td><td>" + NAMA_CEK[c.jenis] + (p ? " (" + p.id + ")" : "") + "</td><td>" + esc(c.kondisi) + (c.unitRusak ? ", " + c.unitRusak + " unit" : "") + "</td><td>" + esc(c.catatan || "-") + "</td></tr>";
+  }).join("") + "</tbody></table></div>";
+}
+// Hasil cek ruangan dari serah terima. Studio tidak punya stok, jadi yang tampil hanya kondisinya.
+function daftarCekStudio(data, ui) {
+  return '<section><h2>Studio</h2><ul class="daftar-kerja">' + data.studio.map(s => {
+    const riwayat = data.cek.filter(c => c.studioId === s.id);
+    const terbuka = ui.id === s.id && ui.mode === "riwayat";
+    return '<li><div class="kerja-isi"><h3>' + esc(s.nama) + "</h3><p>" + (riwayat.length ? "Terakhir dicek " + formatTanggal(riwayat[0].pada.slice(0, 10)) + ": " + esc(riwayat[0].kondisi.toLowerCase()) : "Belum pernah dicek") + "</p></div>" +
+      '<div class="kerja-aksi"><button type="button" class="tombol" data-aksi="buka" data-mode="riwayat" data-id="' + s.id + '" aria-expanded="' + terbuka + '" aria-label="Riwayat ' + esc(s.nama) + '">Riwayat (' + riwayat.length + ")</button></div>" +
+      (terbuka ? '<div class="kerja-form">' + (riwayat.length ? tabelRiwayat(data, s.nama, riwayat) : '<p class="bantuan">Belum ada catatan. Hasil cek studio saat serah terima akan muncul di sini.</p>') + "</div>" : "") + "</li>";
+  }).join("") + "</ul></section>";
+}
 function halamanAlatLab(data, waktu, ui) {
   const perlu = data.alat.filter(a => perluDicek(a, data.cek.filter(c => c.alatId === a.id))).length;
-  return '<div class="judul"><h1>Alat</h1><p>' + (perlu ? perlu + " alat perlu dicek ulang. " : "") + 'Stok saat ini, kondisi, dan riwayat pengecekan.</p></div><ul class="daftar-kerja">' + data.alat.map(a => {
+  return '<div class="judul"><h1>Alat dan studio</h1><p>' + (perlu ? perlu + " alat perlu dicek ulang. " : "") + 'Stok saat ini, kondisi, dan riwayat pengecekan.</p></div><ul class="daftar-kerja">' + data.alat.map(a => {
     const stok = stokPadaJam(data, a.id, waktu.tanggal, waktu.jam);
     const riwayat = data.cek.filter(c => c.alatId === a.id);
     const terbuka = ui.id === a.id;
     const perluIni = perluDicek(a, riwayat);
     return '<li class="punya-gambar">' + gambarAlat(a.id) + '<div class="kerja-isi"><h2>' + esc(a.nama) + (perluIni ? ' <span class="status status-diajukan">Perlu dicek</span>' : "") + '</h2><p class="alat-baris">' + unitAlat(a, stok) + "<span>" + teksStok(a, stok) + "</span></p><p>" + (riwayat.length ? "Terakhir dicek " + formatTanggal(riwayat[0].pada.slice(0, 10)) + ": " + esc(riwayat[0].kondisi.toLowerCase()) : "Belum pernah dicek") + "</p></div>" +
       '<div class="kerja-aksi"><button type="button" class="tombol' + (perluIni ? " utama" : "") + '" data-aksi="buka" data-mode="rutin" data-id="' + a.id + '" aria-expanded="' + (terbuka && ui.mode === "rutin") + '" aria-label="Cek rutin ' + esc(a.nama) + '">Cek rutin</button><button type="button" class="tombol" data-aksi="buka" data-mode="riwayat" data-id="' + a.id + '" aria-expanded="' + (terbuka && ui.mode === "riwayat") + '" aria-label="Riwayat ' + esc(a.nama) + '">Riwayat (' + riwayat.length + ")</button></div>" +
-      (terbuka ? '<div class="kerja-form">' + (ui.mode === "rutin" ? '<form id="form-rutin" data-id="' + a.id + '" novalidate>' + ringkasanSalah(ui.salah, "Catatan belum bisa disimpan") + '<h3>Cek rutin, ' + formatTanggal(waktu.tanggal) + '</h4><div class="baris-slot">' + bidang("unit", "Unit rusak sekarang", '<input type="number" inputmode="numeric" min="0" max="' + a.jumlah + '" id="f-unit" name="unit" value="' + a.rusak + '">', null, "Dari " + a.jumlah + " unit. Isi 0 kalau semua baik.") + '<div class="luas">' + bidang("catatan", "Catatan (opsional)", '<input id="f-catatan" name="catatan" maxlength="150">') + '</div></div><div class="baris-tombol"><button class="tombol utama">Simpan hasil cek</button><button type="button" class="tombol" data-aksi="tutup">Batal</button></div></form>'
-        : riwayat.length ? '<div class="gulir" tabindex="0" role="region" aria-label="Riwayat cek' + " " + esc(a.nama) + '"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Kondisi</th><th>Catatan</th></tr></thead><tbody>' + riwayat.map(c => "<tr><td>" + formatTanggal(c.pada.slice(0, 10)) + ", " + esc(c.pada.slice(11)) + "</td><td>" + NAMA_CEK[c.jenis] + (c.pinjamanId ? " (" + c.pinjamanId + ")" : "") + "</td><td>" + esc(c.kondisi) + (c.unitRusak ? ", " + c.unitRusak + " unit" : "") + "</td><td>" + esc(c.catatan || "-") + "</td></tr>").join("") + "</tbody></table></div>" : '<p class="bantuan">Belum ada catatan. Hasil cek rutin dan serah terima akan muncul di sini.</p>') + "</div>" : "") + "</li>";
-  }).join("") + "</ul>";
+      (terbuka ? '<div class="kerja-form">' + (ui.mode === "rutin" ? '<form id="form-rutin" data-id="' + a.id + '" novalidate>' + ringkasanSalah(ui.salah, "Catatan belum bisa disimpan") + '<h3>Cek rutin, ' + formatTanggal(waktu.tanggal) + '</h3><div class="baris-slot">' + bidang("unit", "Unit rusak sekarang", '<input type="number" inputmode="numeric" min="0" max="' + a.jumlah + '" id="f-unit" name="unit" value="' + a.rusak + '">', null, "Dari " + a.jumlah + " unit. Isi 0 kalau semua baik.") + '<div class="luas">' + bidang("catatan", "Catatan (opsional)", '<input id="f-catatan" name="catatan" maxlength="150">') + '</div></div><div class="baris-tombol"><button class="tombol utama">Simpan hasil cek</button><button type="button" class="tombol" data-aksi="tutup">Batal</button></div></form>'
+        : riwayat.length ? tabelRiwayat(data, a.nama, riwayat) : '<p class="bantuan">Belum ada catatan. Hasil cek rutin dan serah terima akan muncul di sini.</p>') + "</div>" : "") + "</li>";
+  }).join("") + "</ul>" + daftarCekStudio(data, ui);
 }

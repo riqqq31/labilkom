@@ -80,6 +80,14 @@ function stokPadaJam(data, alatId, tanggal, jam, abaikanId) {
   hasil.sisa = hasil.layak - hasil.diajukan - hasil.dipinjam;
   return hasil;
 }
+// Unit yang benar-benar sudah diserahkan dan belum dicatat kembali, tanpa melihat jam pinjamnya.
+function unitDiLuar(data, alatId, abaikanId) {
+  return data.pinjaman.reduce((n, p) => {
+    if (p.id === abaikanId || !["dipakai", "terlambat"].includes(p.status)) return n;
+    const baris = p.alat.find(x => x.alatId === alatId);
+    return n + (baris ? baris.jumlah : 0);
+  }, 0);
+}
 // Untuk rentang beberapa jam, yang dipakai adalah jam dengan sisa paling sedikit.
 function stokPadaRentang(data, alatId, slot, abaikanId) {
   let paling = null;

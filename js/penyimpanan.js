@@ -168,12 +168,19 @@ function sudahSelesai(p, waktu) {
 function simpanCek(data, jenis, pinjamanId, hasilCek) {
   hasilCek.forEach(h => data.cek.unshift({ id: "C" + (data.cek.length + 1), jenis, pinjamanId, pada: capWaktu(), ...h }));
 }
+// Unit layak yang masih ada di lab saat ini.
+function layakDiLab(data, alatId, abaikanId) {
+  const alat = data.alat.find(a => a.id === alatId);
+  return alat.jumlah - alat.rusak - unitDiLuar(data, alatId, abaikanId);
+}
 function catatPengambilan(id, hasilCek) {
   return ubahPinjaman(id, ["disetujui"], (p, data, waktu) => {
     if (p.tanggal !== waktu.tanggal) return ["Pengambilan hanya bisa dicatat pada tanggal peminjaman."];
+    // Sebelum jam mulai, stoknya masih dihitung tersedia untuk peminjam lain.
+    if (!sudahMulai(p, waktu)) return ["Pengambilan baru bisa dicatat mulai pukul " + jamTeks(p.mulai) + "."];
     // Alat bisa saja masih di luar karena peminjam sebelumnya terlambat, atau baru ditandai rusak.
-    const kurang = p.alat.filter(x => stokPadaRentang(data, x.alatId, p, p.id).sisa < x.jumlah);
-    if (kurang.length) return kurang.map(x => data.alat.find(a => a.id === x.alatId).nama + " belum tersedia cukup. Cek alat yang terlambat atau rusak.");
+    const kurang = p.alat.filter(x => stokPadaRentang(data, x.alatId, p, p.id).sisa < x.jumlah || layakDiLab(data, x.alatId, p.id) < x.jumlah);
+    if (kurang.length) return kurang.map(x => data.alat.find(a => a.id === x.alatId).nama + " belum tersedia cukup. Cek alat yang belum kembali atau rusak.");
     simpanCek(data, "ambil", p.id, hasilCek);
     p.status = "dipakai";
   });
