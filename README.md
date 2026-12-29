@@ -36,6 +36,7 @@ Petunjuk untuk skenario yang butuh persiapan:
 - **TC-04:** buka Alat, pilih Rabu 13.00-14.00, lalu bandingkan dengan jam lain.
 - **TC-06:** ajukan studio radio pada Rabu 10.00-12.00.
 - **TC-07:** ajukan 2 kamera pada Rabu 13.00-14.00 lewat formulir pengajuan.
+- **TC-08:** ajukan untuk hari Sabtu, pengajuannya ditolak. Lalu buka pilihan jam: mulai hanya 09.00-15.00 dan selesai hanya 10.00-16.00, jadi pukul 17.00 tidak bisa dipilih.
 - **TC-09:** ajukan slot kosong untuk hari Selasa.
 - **TC-13:** sebagai laboran, tambah kelas di studio radio pada Rabu 10.00-12.00.
 - **TC-14:** atur waktu simulasi ke Senin 14.05, lalu catat pengambilan P-001 sebagai laboran. Sebelum pukul 14.00 tombolnya belum aktif. Setelah dikembalikan, catatannya ada di halaman Alat, tombol **Riwayat** pada Kabel HDMI dan Ruang meeting.

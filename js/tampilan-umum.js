@@ -46,9 +46,11 @@ function namaStudio(data, id) {
 }
 
 // ---------- Isian ----------
+// Hanya jam layanan: mulai 09.00 sampai 15.00, selesai 10.00 sampai 16.00. periksaWaktu tetap memeriksa ulang.
 function pilihanJam(nama, nilai, label, salah) {
+  const geser = nama === "selesai" ? 1 : 0;
   let isi = "";
-  for (let jam = 7; jam <= 20; jam++) isi += '<option value="' + jam + '"' + (jam === nilai ? " selected" : "") + ">" + jamTeks(jam) + "</option>";
+  for (let jam = JAM_BUKA + geser; jam < JAM_TUTUP + geser; jam++) isi += '<option value="' + jam + '"' + (jam === nilai ? " selected" : "") + ">" + jamTeks(jam) + "</option>";
   return bidang(nama, label, '<select id="f-' + nama + '" name="' + nama + '"' + atributSalah(nama, salah) + ">" + isi + "</select>", salah);
 }
 function atributSalah(nama, salah) {

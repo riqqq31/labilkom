@@ -99,6 +99,8 @@ function pulihkanDraf(pengguna) {
   const simpanan = pengguna && muatDraf(pengguna.id);
   if (!simpanan) return;
   if (simpanan.tanggal && simpanan.tanggal < waktuSekarang().tanggal) simpanan.tanggal = draf.tanggal;
+  // Isian lama bisa memuat jam di luar pilihan yang sekarang.
+  if (simpanan.mulai < JAM_BUKA || simpanan.mulai >= JAM_TUTUP || simpanan.selesai <= JAM_BUKA || simpanan.selesai > JAM_TUTUP) Object.assign(simpanan, { mulai: draf.mulai, selesai: draf.selesai });
   draf = simpanan;
 }
 // Ilustrasi alat bergerak sekali saat halaman dibuka, lalu diam.
